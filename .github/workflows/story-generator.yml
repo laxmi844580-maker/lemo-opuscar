@@ -9,6 +9,7 @@ on:
       model:
         description: Gemini model ID verified as free tier in AI Studio
         required: true
+        default: gemini-flash-lite-latest
         type: string
       free_tier_confirmed:
         description: I verified this API project has no paid billing enabled
@@ -41,7 +42,8 @@ jobs:
           try:
               with urllib.request.urlopen(req,timeout=90) as response: data=json.load(response)
           except urllib.error.HTTPError as e:
-              raise SystemExit(f'Generation stopped: HTTP {e.code}. No retries or paid fallback.')
+              status = json.loads(e.read()).get('error', {}).get('status', 'UNKNOWN')
+              raise SystemExit(f'Generation stopped: HTTP {e.code} ({status}). Model: {model}. No retries or paid fallback.')
           parts=data.get('candidates',[{}])[0].get('content',{}).get('parts',[])
           story='\n'.join(p.get('text','') for p in parts if not p.get('thought'))
           if not story.strip(): raise SystemExit('No storyboard returned')
