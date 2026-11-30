@@ -1,0 +1,54 @@
+name: Gemini Story Generator
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: Original cartoon story topic
+        required: true
+        type: string
+      model:
+        description: Gemini model ID verified as free tier in AI Studio
+        required: true
+        type: string
+      free_tier_confirmed:
+        description: I verified this API project has no paid billing enabled
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  story:
+    if: inputs.free_tier_confirmed == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Generate original storyboard
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TOPIC: ${{ inputs.topic }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          python3 - <<'PY'
+          import os, json, re, urllib.request, urllib.error
+          key=os.environ.get('GEMINI_API_KEY','')
+          model=os.environ['MODEL'].removeprefix('models/')
+          if not key or not re.fullmatch(r'[A-Za-z0-9._-]+',model):
+              raise SystemExit('Missing key or invalid model ID')
+          prompt='Create an original child-friendly English cartoon storyboard for a 30-second vertical video. Provide six five-second scenes, consistent characters, narration and visual directions. Topic: '+os.environ['TOPIC'][:500]
+          payload={'contents':[{'parts':[{'text':prompt}]}],'generationConfig':{'maxOutputTokens':2048}}
+          req=urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',data=json.dumps(payload).encode(),headers={'x-goog-api-key':key,'Content-Type':'application/json'})
+          try:
+              with urllib.request.urlopen(req,timeout=90) as response: data=json.load(response)
+          except urllib.error.HTTPError as e:
+              raise SystemExit(f'Generation stopped: HTTP {e.code}. No retries or paid fallback.')
+          parts=data.get('candidates',[{}])[0].get('content',{}).get('parts',[])
+          story='\n'.join(p.get('text','') for p in parts if not p.get('thought'))
+          if not story.strip(): raise SystemExit('No storyboard returned')
+          with open('storyboard.txt','w',encoding='utf-8') as f: f.write(story)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-storyboard
+          path: storyboard.txt
+          retention-days: 3
