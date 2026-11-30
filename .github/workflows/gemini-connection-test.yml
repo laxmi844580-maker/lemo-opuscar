@@ -23,6 +23,15 @@ jobs:
                   data = json.load(response)
           except urllib.error.HTTPError as e:
               raise SystemExit(f'Gemini connection failed: HTTP {e.code}')
-          print('Gemini connection successful. Models returned:', len(data.get('models', [])))
+          print('Gemini connection successful. Text generation models:')
+          while True:
+              for model in data.get('models', []):
+                  if 'generateContent' in model.get('supportedGenerationMethods', []):
+                      print(model['name'])
+              token = data.get('nextPageToken')
+              if not token: break
+              import urllib.parse
+              req = urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models?'+urllib.parse.urlencode({'pageToken':token}), headers={'x-goog-api-key':key})
+              with urllib.request.urlopen(req, timeout=30) as response: data=json.load(response)
           print('No generation request was made. Free-tier eligibility must be verified in Google AI Studio before generation.')
           PY
