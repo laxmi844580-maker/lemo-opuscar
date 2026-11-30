@@ -1,0 +1,31 @@
+name: Standalone Video Test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install Opuscar core dependencies
+        run: sh plugin/skills/lemo-opuscar/scripts/setup.sh deps
+      - name: Render basic vertical test clip (not an AI film)
+        run: |
+          mkdir -p output
+          ffmpeg -y -f lavfi -i 'testsrc2=size=1080x1920:rate=24' -t 5 -c:v libx264 -pix_fmt yuv420p output/test.mp4
+          ffprobe -v error -show_streams output/test.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vertical-render-test
+          path: output/test.mp4
+          retention-days: 3
