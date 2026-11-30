@@ -1,0 +1,33 @@
+name: Cartoon Video Prototype
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: Cartoon story topic
+        required: true
+        default: A baby elephant helps a lion cub
+      free_tier_confirmed:
+        description: I verified the API project has no paid billing
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  render:
+    if: inputs.free_tier_confirmed == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+      - run: python3 -m pip install pillow
+      - name: Generate and render
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TOPIC: ${{ inputs.topic }}
+        run: python3 standalone_cartoon.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cartoon-video
+          path: output/
+          retention-days: 3
